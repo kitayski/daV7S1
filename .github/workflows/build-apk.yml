@@ -17,36 +17,35 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Zip ac, dosyalari goster ve Debug APK derle
+      - name: Build Debug APK
         run: |
-          set -e
+          set -euo pipefail
           rm -rf _build_src
           mkdir -p _build_src
           unzip -q DamaBot24_v8.zip -d _build_src
 
-          ROOT_DIR=$(find _build_src -maxdepth 4 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) -printf '%h\n' | head -n 1)
-          if [ -z "$ROOT_DIR" ]; then
-            echo "Gradle settings dosyasi bulunamadi. Zip icerigi:"
-            find _build_src -maxdepth 4
-            exit 1
-          fi
-
-          echo "Gradle root: $ROOT_DIR"
-          echo "=== gradle.properties ==="
-          cat "$ROOT_DIR/gradle.properties" || true
-          echo "=== settings.gradle.kts ==="
-          cat "$ROOT_DIR/settings.gradle.kts" || true
-          echo "=== build.gradle.kts ==="
-          cat "$ROOT_DIR/build.gradle.kts" || true
+          ROOT_DIR="_build_src/DamaBot24"
+          echo "=== root build.gradle.kts ==="
+          cat "$ROOT_DIR/build.gradle.kts"
           echo "=== app/build.gradle.kts ==="
-          cat "$ROOT_DIR/app/build.gradle.kts" || true
+          cat "$ROOT_DIR/app/build.gradle.kts"
 
-          gradle -p "$ROOT_DIR" assembleDebug --no-daemon --stacktrace
+          set +e
+          gradle -p "$ROOT_DIR" assembleDebug --no-daemon --no-configuration-cache --stacktrace 2>&1 | tee build.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            echo "=== OZET HATA (Caused by / Execution failed) ==="
+            grep -E "Execution failed|Caused by:|Cannot mutate|Could not|Plugin|AGP|compileSdk|minSdk" build.log | tail -n 40 || true
+            exit "$EXIT_CODE"
+          fi
 
           APK_PATH=$(find "$ROOT_DIR/app/build/outputs/apk/debug" -name "*.apk" | head -n 1)
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
 
       - name: APK artifact olarak yukle
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: dama-bot-apk
