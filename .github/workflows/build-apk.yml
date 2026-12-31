@@ -3,7 +3,7 @@ name: Build Debug APK
 on:
   push:
     branches: [ main ]
-  workflow_dispatch:  # elle de tetiklemeye izin verir
+  workflow_dispatch:
 
 jobs:
   build:
@@ -12,10 +12,15 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
+
+      - name: Depo yapısını kontrol et
+        run: |
+          ls -la
+          find . -maxdepth 3 -name "gradlew"
 
       - name: Gradle çalıştırma izni ver
         run: chmod +x gradlew
