@@ -68,11 +68,21 @@ jobs:
           main = base / "MainActivity.kt"
           if main.exists():
               text = main.read_text(encoding="utf-8")
-              text = text.replace("return@setOnClickListener", "return")
+              # return@setOnClickListener yerine lambda icinden cikis (Unit)
+              text = text.replace("return@setOnClickListener", "return@makeButton")
               main.write_text(text, encoding="utf-8")
           PY
 
-          gradle -p _build_src/DamaBot24 assembleDebug --no-daemon
+          set +e
+          gradle -p _build_src/DamaBot24 assembleDebug --no-daemon 2>&1 | tee build.log
+          RC=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$RC" -ne 0 ]; then
+            echo "=== KOTLIN / DERLEME HATALARI ==="
+            grep -n -C 1 -E "^e: |error:|FAILURE:|Caused by:" build.log | tail -n 60 || true
+            exit "$RC"
+          fi
 
           APK_PATH=$(find _build_src/DamaBot24/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
