@@ -45,25 +45,38 @@ jobs:
           if main_path.exists():
               text = main_path.read_text(encoding="utf-8")
 
-              for imp in ("import android.widget.TextView",):
-                  if imp not in text:
-                      text = re.sub(r"(package [^\n]+\n)", r"\1" + imp + "\n", text, count=1)
+              # Onceki yanlis replace'i geri al
+              text = text.replace("returnsetOnClickListener", "return@setOnClickListener")
 
-              text = text.replace("@setOnClickListener", "setOnClickListener")
+              if "import android.widget.TextView" not in text:
+                  text = re.sub(r"(package [^\n]+\n)", r"\1import android.widget.TextView\n", text, count=1)
 
-              # Satir bazli .textColor = expr -> (expr as? TextView)?.setTextColor(...) veya setTextColor
               out_lines = []
               for line in text.splitlines():
-                  m = re.match(r"^(\s*)(.+?)\.textColor\s*=\s*(.+)$", line)
+                  # Satir icinde .textColor = <deger> (opsiyonel // yorum ile)
+                  m = re.match(r"^(\s*)(.+?)\??\.textColor\s*=\s*([^/]+?)(\s*//.*)?$", line)
                   if m:
-                      indent, target, val = m.group(1), m.group(2).strip(), m.group(3).strip()
-                      out_lines.append(f"{indent}({target} as? TextView)?.setTextColor({val})")
+                      indent, target, val, comment = (
+                          m.group(1),
+                          m.group(2).strip(),
+                          m.group(3).strip().rstrip(";"),
+                          m.group(4) or "",
+                      )
+                      out_lines.append(f"{indent}({target} as? TextView)?.setTextColor({val}){comment}")
                       continue
-                  m2 = re.match(r"^(\s*)(.+?)\.textAllCaps\s*=\s*(.+)$", line)
+
+                  # Satir icinde .textAllCaps = <deger> (opsiyonel // yorum ile)
+                  m2 = re.match(r"^(\s*)(.+?)\??\.textAllCaps\s*=\s*([^/]+?)(\s*//.*)?$", line)
                   if m2:
-                      indent, target, val = m2.group(1), m2.group(2).strip(), m2.group(3).strip()
-                      out_lines.append(f"{indent}({target} as? TextView)?.isAllCaps = {val}")
+                      indent, target, val, comment = (
+                          m2.group(1),
+                          m2.group(2).strip(),
+                          m2.group(3).strip().rstrip(";"),
+                          m2.group(4) or "",
+                      )
+                      out_lines.append(f"{indent}({target} as? TextView)?.isAllCaps = {val}{comment}")
                       continue
+
                   out_lines.append(line)
 
               main_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
