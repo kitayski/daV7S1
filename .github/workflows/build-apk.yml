@@ -20,17 +20,22 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Gradle kokunu bul ve Debug APK derle
+      - name: Zip ac, Gradle kokunu bul ve Debug APK derle
         run: |
-          ls -la
-          ROOT_DIR=$(find . -maxdepth 3 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) -printf '%h\n' | head -n 1)
+          rm -rf _build_src
+          mkdir -p _build_src
+          unzip -q DamaBot24_v8.zip -d _build_src
+
+          ROOT_DIR=$(find _build_src -maxdepth 4 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) -printf '%h\n' | head -n 1)
           if [ -z "$ROOT_DIR" ]; then
-            echo "Gradle settings dosyasi bulunamadi. Depo icerigi:"
-            find . -maxdepth 3 -not -path '*/.*'
+            echo "Gradle settings dosyasi bulunamadi. Zip icerigi:"
+            find _build_src -maxdepth 4
             exit 1
           fi
+
           echo "Gradle root: $ROOT_DIR"
           gradle -p "$ROOT_DIR" assembleDebug --no-daemon
+
           APK_PATH=$(find "$ROOT_DIR/app/build/outputs/apk/debug" -name "*.apk" | head -n 1)
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
 
