@@ -17,11 +17,9 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Zip ac, Gradle kokunu bul ve Debug APK derle
+      - name: Zip ac, dosyalari goster ve Debug APK derle
         run: |
+          set -e
           rm -rf _build_src
           mkdir -p _build_src
           unzip -q DamaBot24_v8.zip -d _build_src
@@ -34,7 +32,16 @@ jobs:
           fi
 
           echo "Gradle root: $ROOT_DIR"
-          gradle -p "$ROOT_DIR" assembleDebug --no-daemon
+          echo "=== gradle.properties ==="
+          cat "$ROOT_DIR/gradle.properties" || true
+          echo "=== settings.gradle.kts ==="
+          cat "$ROOT_DIR/settings.gradle.kts" || true
+          echo "=== build.gradle.kts ==="
+          cat "$ROOT_DIR/build.gradle.kts" || true
+          echo "=== app/build.gradle.kts ==="
+          cat "$ROOT_DIR/app/build.gradle.kts" || true
+
+          gradle -p "$ROOT_DIR" assembleDebug --no-daemon --stacktrace
 
           APK_PATH=$(find "$ROOT_DIR/app/build/outputs/apk/debug" -name "*.apk" | head -n 1)
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
