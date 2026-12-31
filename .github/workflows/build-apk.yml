@@ -22,72 +22,71 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Zip ac, Kotlin hatalarini yama ve Debug APK derle
+      - name: Zip ac, uyumluluk yamasi uygula ve Debug APK derle
         run: |
           set -euo pipefail
           rm -rf _build_src
           mkdir -p _build_src
           unzip -q DamaBot24_v8.zip -d _build_src
 
+          BASE="_build_src/DamaBot24/app/src/main/java/com/ramil/damabot"
+
+          # 1) BotAccessibilityService.kt icindeki bezierCurveTo -> cubicTo
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           base = Path("_build_src/DamaBot24/app/src/main/java/com/ramil/damabot")
+          acc = base / "BotAccessibilityService.kt"
+          if acc.exists():
+              acc.write_text(acc.read_text(encoding="utf-8").replace("bezierCurveTo(", "cubicTo("), encoding="utf-8")
 
-          acc_path = base / "BotAccessibilityService.kt"
-          if acc_path.exists():
-              text = acc_path.read_text(encoding="utf-8")
-              text = text.replace("bezierCurveTo(", "cubicTo(")
-              acc_path.write_text(text, encoding="utf-8")
+          # 2) textColor ve textAllCaps icin extension property shim
+          compat = base / "CompatFixes.kt"
+          compat.write_text("""package com.ramil.damabot
 
-          main_path = base / "MainActivity.kt"
-          if main_path.exists():
-              text = main_path.read_text(encoding="utf-8")
+import android.view.View
+import android.widget.TextView
 
-              # Onceki yanlis replace'i geri al
-              text = text.replace("returnsetOnClickListener", "return@setOnClickListener")
+var View.textColor: Int
+    get() = (this as? TextView)?.currentTextColor ?: 0
+    set(value) {
+        (this as? TextView)?.setTextColor(value)
+    }
 
-              if "import android.widget.TextView" not in text:
-                  text = re.sub(r"(package [^\n]+\n)", r"\1import android.widget.TextView\n", text, count=1)
+var View.textAllCaps: Boolean
+    get() = (this as? TextView)?.isAllCaps ?: false
+    set(value) {
+        (this as? TextView)?.isAllCaps = value
+    }
+""", encoding="utf-8")
 
-              out_lines = []
-              for line in text.splitlines():
-                  # Satir icinde .textColor = <deger> (opsiyonel // yorum ile)
-                  m = re.match(r"^(\s*)(.+?)\??\.textColor\s*=\s*([^/]+?)(\s*//.*)?$", line)
-                  if m:
-                      indent, target, val, comment = (
-                          m.group(1),
-                          m.group(2).strip(),
-                          m.group(3).strip().rstrip(";"),
-                          m.group(4) or "",
-                      )
-                      out_lines.append(f"{indent}({target} as? TextView)?.setTextColor({val}){comment}")
-                      continue
-
-                  # Satir icinde .textAllCaps = <deger> (opsiyonel // yorum ile)
-                  m2 = re.match(r"^(\s*)(.+?)\??\.textAllCaps\s*=\s*([^/]+?)(\s*//.*)?$", line)
-                  if m2:
-                      indent, target, val, comment = (
-                          m2.group(1),
-                          m2.group(2).strip(),
-                          m2.group(3).strip().rstrip(";"),
-                          m2.group(4) or "",
-                      )
-                      out_lines.append(f"{indent}({target} as? TextView)?.isAllCaps = {val}{comment}")
-                      continue
-
-                  out_lines.append(line)
-
-              main_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+          # 3) MainActivity.kt 204. satir civarini kontrol icin yazdir
+          main = base / "MainActivity.kt"
+          if main.exists():
+              lines = main.read_text(encoding="utf-8").splitlines()
+              start = max(0, 198)
+              end = min(len(lines), 212)
+              print("=== MainActivity.kt 199-212 ===")
+              for i in range(start, end):
+                  print(f"{i+1}: {lines[i]}")
           PY
 
+          set +e
           gradle -p _build_src/DamaBot24 assembleDebug --no-daemon
+          RC=$?
+          set -e
+
+          if [ "$RC" -ne 0 ]; then
+            echo "=== MainActivity.kt 55-180 ==="
+            nl -ba "$BASE/MainActivity.kt" | sed -n '55,180p'
+            exit "$RC"
+          fi
 
           APK_PATH=$(find _build_src/DamaBot24/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
 
       - name: APK artifact olarak yukle
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: dama-bot-apk
