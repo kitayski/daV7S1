@@ -29,47 +29,45 @@ jobs:
           mkdir -p _build_src
           unzip -q DamaBot24_v8.zip -d _build_src
 
-          SRC_ROOT="_build_src/DamaBot24/app/src/main/java/com/ramil/damabot"
-          ACCESSIBILITY_FILE="$SRC_ROOT/BotAccessibilityService.kt"
-          MAIN_ACTIVITY_FILE="$SRC_ROOT/MainActivity.kt"
-
           python3 - <<'PY'
-from pathlib import Path
-import re
+          from pathlib import Path
+          import re
 
-acc_path = Path("_build_src/DamaBot24/app/src/main/java/com/ramil/damabot/BotAccessibilityService.kt")
-if acc_path.exists():
-    text = acc_path.read_text(encoding="utf-8")
-    # GestureDescription.Path icinde bezierCurveTo yerine cubicTo kullan
-    text = text.replace("bezierCurveTo(", "cubicTo(")
-    acc_path.write_text(text, encoding="utf-8")
+          base = Path("_build_src/DamaBot24/app/src/main/java/com/ramil/damabot")
 
-main_path = Path("_build_src/DamaBot24/app/src/main/java/com/ramil/damabot/MainActivity.kt")
-if main_path.exists():
-    text = main_path.read_text(encoding="utf-8")
-    # Eksik import'lari ekle
-    needed_imports = [
-        "import android.widget.Button",
-        "import android.widget.TextView",
-    ]
-    for imp in needed_imports:
-        if imp not in text:
-            text = re.sub(r"(package [^\n]+\n)", r"\1" + imp + "\n", text, count=1)
+          acc_path = base / "BotAccessibilityService.kt"
+          if acc_path.exists():
+              text = acc_path.read_text(encoding="utf-8")
+              text = text.replace("bezierCurveTo(", "cubicTo(")
+              acc_path.write_text(text, encoding="utf-8")
 
-    # @setOnClickListener -> setOnClickListener
-    text = text.replace("@setOnClickListener", "setOnClickListener")
+          main_path = base / "MainActivity.kt"
+          if main_path.exists():
+              text = main_path.read_text(encoding="utf-8")
 
-    # View/Button uzerinde dogrudan .textColor / .textAllCaps atamalarini TextView cast'ine cevir
-    text = re.sub(r"(\b\w+)\.textColor\s*=", r"(\1 as TextView).setTextColor(", text)
-    text = re.sub(r"(\b\w+)\.textAllCaps\s*=", r"(\1 as TextView).isAllCaps =", text)
-    # setTextColor(...) parantezini kapatmak icin basit satir sonu kontrolu
-    lines = []
-    for line in text.splitlines():
-        if "setTextColor(" in line and not line.rstrip().endswith(")"):
-            line = line + ")"
-        lines.append(line)
-    main_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-PY
+              for imp in ("import android.widget.TextView",):
+                  if imp not in text:
+                      text = re.sub(r"(package [^\n]+\n)", r"\1" + imp + "\n", text, count=1)
+
+              text = text.replace("@setOnClickListener", "setOnClickListener")
+
+              # Satir bazli .textColor = expr -> (expr as? TextView)?.setTextColor(...) veya setTextColor
+              out_lines = []
+              for line in text.splitlines():
+                  m = re.match(r"^(\s*)(.+?)\.textColor\s*=\s*(.+)$", line)
+                  if m:
+                      indent, target, val = m.group(1), m.group(2).strip(), m.group(3).strip()
+                      out_lines.append(f"{indent}({target} as? TextView)?.setTextColor({val})")
+                      continue
+                  m2 = re.match(r"^(\s*)(.+?)\.textAllCaps\s*=\s*(.+)$", line)
+                  if m2:
+                      indent, target, val = m2.group(1), m2.group(2).strip(), m2.group(3).strip()
+                      out_lines.append(f"{indent}({target} as? TextView)?.isAllCaps = {val}")
+                      continue
+                  out_lines.append(line)
+
+              main_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+          PY
 
           gradle -p _build_src/DamaBot24 assembleDebug --no-daemon
 
