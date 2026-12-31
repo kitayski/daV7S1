@@ -29,8 +29,6 @@ jobs:
           mkdir -p _build_src
           unzip -q DamaBot24_v8.zip -d _build_src
 
-          BASE="_build_src/DamaBot24/app/src/main/java/com/ramil/damabot"
-
           python3 - <<'PY'
           from pathlib import Path
           import textwrap
@@ -69,24 +67,12 @@ jobs:
 
           main = base / "MainActivity.kt"
           if main.exists():
-              lines = main.read_text(encoding="utf-8").splitlines()
-              start = max(0, 198)
-              end = min(len(lines), 212)
-              print("=== MainActivity.kt 199-212 ===")
-              for i in range(start, end):
-                  print(f"{i+1}: {lines[i]}")
+              text = main.read_text(encoding="utf-8")
+              text = text.replace("return@setOnClickListener", "return")
+              main.write_text(text, encoding="utf-8")
           PY
 
-          set +e
           gradle -p _build_src/DamaBot24 assembleDebug --no-daemon
-          RC=$?
-          set -e
-
-          if [ "$RC" -ne 0 ]; then
-            echo "=== MainActivity.kt 55-180 ==="
-            nl -ba "$BASE/MainActivity.kt" | sed -n '55,180p'
-            exit "$RC"
-          fi
 
           APK_PATH=$(find _build_src/DamaBot24/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
