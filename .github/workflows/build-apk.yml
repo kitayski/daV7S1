@@ -31,36 +31,42 @@ jobs:
 
           BASE="_build_src/DamaBot24/app/src/main/java/com/ramil/damabot"
 
-          # 1) BotAccessibilityService.kt icindeki bezierCurveTo -> cubicTo
           python3 - <<'PY'
           from pathlib import Path
+          import textwrap
 
           base = Path("_build_src/DamaBot24/app/src/main/java/com/ramil/damabot")
+
           acc = base / "BotAccessibilityService.kt"
           if acc.exists():
-              acc.write_text(acc.read_text(encoding="utf-8").replace("bezierCurveTo(", "cubicTo("), encoding="utf-8")
+              acc.write_text(
+                  acc.read_text(encoding="utf-8").replace("bezierCurveTo(", "cubicTo("),
+                  encoding="utf-8",
+              )
 
-          # 2) textColor ve textAllCaps icin extension property shim
           compat = base / "CompatFixes.kt"
-          compat.write_text("""package com.ramil.damabot
+          compat.write_text(
+              textwrap.dedent("""\
+                  package com.ramil.damabot
 
-import android.view.View
-import android.widget.TextView
+                  import android.view.View
+                  import android.widget.TextView
 
-var View.textColor: Int
-    get() = (this as? TextView)?.currentTextColor ?: 0
-    set(value) {
-        (this as? TextView)?.setTextColor(value)
-    }
+                  var View.textColor: Int
+                      get() = (this as? TextView)?.currentTextColor ?: 0
+                      set(value) {
+                          (this as? TextView)?.setTextColor(value)
+                      }
 
-var View.textAllCaps: Boolean
-    get() = (this as? TextView)?.isAllCaps ?: false
-    set(value) {
-        (this as? TextView)?.isAllCaps = value
-    }
-""", encoding="utf-8")
+                  var View.textAllCaps: Boolean
+                      get() = (this as? TextView)?.isAllCaps ?: false
+                      set(value) {
+                          (this as? TextView)?.isAllCaps = value
+                      }
+              """),
+              encoding="utf-8",
+          )
 
-          # 3) MainActivity.kt 204. satir civarini kontrol icin yazdir
           main = base / "MainActivity.kt"
           if main.exists():
               lines = main.read_text(encoding="utf-8").splitlines()
